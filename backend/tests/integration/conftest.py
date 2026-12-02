@@ -4,13 +4,16 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.infrastructure.db import SessionLocal, engine
 from app.infrastructure.models import Base
 from app.infrastructure.seed import ensure_settings
+from app.main import create_app
 from tests.conftest import TEST_DATABASE_URL
+from tests.factories import PASSWORD
 
 BACKEND = Path(__file__).parents[2]
 
@@ -20,7 +23,9 @@ def _create_test_database() -> None:
     if not url.database.endswith("_test"):
         raise RuntimeError("Test database name must end with _test")
     admin = url.set(drivername="postgresql", database="postgres")
-    with psycopg.connect(admin.render_as_string(hide_password=False), autocommit=True) as conn:
+    with psycopg.connect(
+        admin.render_as_string(hide_password=False), autocommit=True, connect_timeout=5
+    ) as conn:
         exists = conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (url.database,))
         if not exists.fetchone():
             conn.execute(f'CREATE DATABASE "{url.database}"')
@@ -49,3 +54,33 @@ def session(database):
     yield db
     db.rollback()
     db.close()
+
+
+@pytest.fixture
+def app(session):
+    return create_app()
+
+
+@pytest.fixture
+def client(app):
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def login_as(app):
+    """Returns a separate logged-in client for the given user."""
+    clients = []
+
+    def login(user) -> TestClient:
+        test_client = TestClient(app)
+        response = test_client.post(
+            "/api/v1/auth/login", json={"email": user.email, "password": PASSWORD}
+        )
+        assert response.status_code == 200, response.text
+        clients.append(test_client)
+        return test_client
+
+    yield login
+    for test_client in clients:
+        test_client.close()
