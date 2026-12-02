@@ -21,7 +21,20 @@ docker compose up --build
 | Сайт | http://localhost:3000 |
 | API | http://localhost:8000/api/v1 |
 | Swagger | http://localhost:8000/api/v1/docs |
-| PostgreSQL | localhost:5434 |
+| PostgreSQL | 127.0.0.1:5434 |
+
+Під час старту контейнер API застосовує міграції та додає демо-дані.
+
+## Тестові акаунти
+
+Пароль для всіх: `Passw0rd!` (лише для демонстрації).
+
+| Роль | Email |
+|---|---|
+| Адміністратор | admin@example.com |
+| Клієнт | client@example.com |
+| Менеджер закладу | manager1@example.com … manager6@example.com |
+| Кур'єр | courier1@example.com, courier2@example.com |
 
 ## Локальний запуск
 
@@ -39,6 +52,8 @@ cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+alembic upgrade head
+python -m app.infrastructure.seed
 uvicorn app.main:create_app --factory --reload
 ```
 
@@ -51,6 +66,8 @@ npm run dev
 ```
 
 ## Тести
+
+Інтеграційні тести створюють окрему базу `food_test` у контейнері `db`, тому він має бути запущений.
 
 ```bash
 cd backend && pytest

@@ -17,6 +17,7 @@ services:
 
   api:
     build: ./backend
+    command: sh -c "alembic upgrade head && python -m app.infrastructure.seed && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000"
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-food}:${POSTGRES_PASSWORD:-food}@db:5432/${POSTGRES_DB:-food}
       JWT_SECRET: ${JWT_SECRET:?copy .env.example to .env}
