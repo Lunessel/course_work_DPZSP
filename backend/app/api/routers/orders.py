@@ -7,11 +7,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_role
 from app.api.schemas.orders import OrderOut, PlaceOrderIn, QuoteIn, QuoteOut
 from app.domain.enums import Role
+from app.domain.orders.states import OrderAction
 from app.infrastructure.db import get_session
 from app.infrastructure.models import UserRow
 from app.services.checkout import CheckoutService
 from app.services.orders import OrderQueries
 from app.services.payments import PaymentService
+from app.services.workflow import OrderWorkflowService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 client_only = require_role(Role.CLIENT)
@@ -59,4 +61,11 @@ def pay(
 ):
     """Simulated online payment. Test card 4000 0000 0000 0002 is always declined."""
     PaymentService(session).pay(user, order_id, data.card_number)
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))
+
+
+@router.post("/{order_id}/cancel", response_model=OrderOut)
+def cancel(order_id: int, user: UserRow = Depends(client_only), session: Session = Depends(get_session)):
+    """Possible until the restaurant starts cooking. Money that was taken is refunded."""
+    OrderWorkflowService(session).perform(user, order_id, OrderAction.CANCEL)
     return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))

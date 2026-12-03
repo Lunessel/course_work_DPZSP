@@ -185,6 +185,7 @@ class OrderRow(Base):
     )
     payment: Mapped["PaymentRow | None"] = relationship(back_populates="order")
     restaurant: Mapped[RestaurantRow] = relationship()
+    client: Mapped[UserRow] = relationship(foreign_keys=[client_id])
 
     __table_args__ = (
         UniqueConstraint("client_id", "idempotency_key", name="uq_orders_client_idempotency_key"),

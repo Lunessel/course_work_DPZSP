@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from app.domain.enums import DeliveryType, OrderStatus, PaymentMethod
 from app.domain.geo import GeoPoint
+from app.domain.orders.states import OrderAction, state_for
 from app.domain.pricing import PriceBreakdown
 
 
@@ -59,6 +60,11 @@ class Order:
     @property
     def is_delivery(self) -> bool:
         return self.delivery_type is not DeliveryType.PICKUP
+
+    def perform(self, action: OrderAction) -> None:
+        """Applies an action; the current state decides whether it is allowed (GoF State)."""
+        handler = getattr(state_for(self.status), action.value)
+        self.change_status(handler(self))
 
     def change_status(self, status: OrderStatus) -> None:
         previous, self.status = self.status, status

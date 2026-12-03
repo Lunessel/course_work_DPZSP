@@ -11,3 +11,7 @@ export function formatMoney(value: string | number): string {
 export function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" });
 }
+
+export function formatTime(value: string): string {
+  return new Date(value).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+}

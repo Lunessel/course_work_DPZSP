@@ -114,6 +114,21 @@ export interface Order {
   created_at: string;
 }
 
+export interface ManagerOrder extends Order {
+  client_name: string;
+  client_phone: string;
+}
+
+export interface ManagedRestaurant {
+  id: number;
+  name: string;
+  address: string;
+  prep_minutes: number;
+}
+
+/** Statuses in which the client may still cancel: the kitchen has not started yet. */
+export const CANCELLABLE: OrderStatus[] = ["awaiting_payment", "new", "accepted"];
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_payment: "Очікує оплати",
   new: "Нове",
