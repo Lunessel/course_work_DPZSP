@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AddToCart } from "@/components/AddToCart";
 import { DishCard } from "@/components/DishCard";
 import { Rating } from "@/components/Rating";
 import { RestaurantCover } from "@/components/RestaurantCard";
@@ -83,7 +84,7 @@ export default function RestaurantPage() {
             <h3 className="font-medium text-neutral-500">{category}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               {dishes.map((dish) => (
-                <DishCard key={dish.id} dish={dish} />
+                <DishCard key={dish.id} dish={dish} action={<AddToCart restaurant={restaurant} dish={dish} />} />
               ))}
             </div>
           </div>

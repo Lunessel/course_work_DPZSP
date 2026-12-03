@@ -53,3 +53,85 @@ export interface Review {
   author: string;
   created_at: string;
 }
+
+export type DeliveryType = "standard" | "express" | "pickup";
+export type PaymentMethod = "online" | "cash";
+export type OrderStatus =
+  | "awaiting_payment"
+  | "new"
+  | "accepted"
+  | "preparing"
+  | "ready"
+  | "delivering"
+  | "completed"
+  | "cancelled";
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "cancelled";
+
+export interface PriceLine {
+  kind: "items" | "discount" | "bonus" | "delivery" | "premium";
+  label: string;
+  amount: string;
+}
+
+export interface QuotedItem {
+  dish_id: number;
+  name: string;
+  unit_price: string;
+  quantity: number;
+  line_total: string;
+}
+
+export interface Quote {
+  items: QuotedItem[];
+  lines: PriceLine[];
+  food_total: string;
+  bonus_spent: number;
+  total: string;
+  eta_minutes: number;
+}
+
+export interface Address {
+  id: number;
+  label: string;
+  text: string;
+  lat: number;
+  lng: number;
+}
+
+export interface Order {
+  id: number;
+  status: OrderStatus;
+  restaurant: { id: number; name: string };
+  items: { dish_id: number; name: string; unit_price: string; quantity: number }[];
+  lines: PriceLine[];
+  food_total: string;
+  bonus_spent: number;
+  total: string;
+  delivery_type: DeliveryType;
+  address_text: string | null;
+  eta_minutes: number;
+  payment: { method: PaymentMethod; status: PaymentStatus };
+  created_at: string;
+}
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  awaiting_payment: "Очікує оплати",
+  new: "Нове",
+  accepted: "Прийняте",
+  preparing: "Готується",
+  ready: "Готове",
+  delivering: "Доставляється",
+  completed: "Завершене",
+  cancelled: "Скасоване",
+};
+
+export const DELIVERY_LABELS: Record<DeliveryType, string> = {
+  standard: "Стандартна доставка",
+  express: "Експрес-доставка",
+  pickup: "Самовивіз",
+};
+
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  online: "Онлайн карткою",
+  cash: "Готівкою при отриманні",
+};

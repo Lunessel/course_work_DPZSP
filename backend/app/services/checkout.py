@@ -3,13 +3,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.delivery import StandardDelivery, delivery_strategy_for
 from app.domain.errors import ConflictError, NotFoundError, ValidationError
 from app.domain.geo import GeoPoint, distance_km
-from app.domain.enums import DeliveryType, OrderStatus
+from app.domain.orders.builder import OrderBuilder
+from app.domain.orders.entities import Order
+from app.domain.enums import DeliveryType, OrderStatus, PaymentMethod
 from app.domain.pricing import (
     BasePriceCalculator,
     BonusDecorator,
@@ -21,6 +24,8 @@ from app.domain.pricing import (
 )
 from app.infrastructure.models import (
     AddressRow,
+    BonusKind,
+    BonusTransactionRow,
     DishRow,
     LoyaltyAccountRow,
     OrderRow,
@@ -28,6 +33,8 @@ from app.infrastructure.models import (
     RestaurantRow,
     UserRow,
 )
+from app.infrastructure.repositories import OrderRepository
+from app.infrastructure.unit_of_work import unit_of_work
 from app.services.settings import load_settings, loyalty_rules_from, tariff_from
 
 MAX_QUANTITY = 50
@@ -46,6 +53,21 @@ class QuoteRequest:
     delivery_type: DeliveryType
     address_id: int | None = None
     bonus_points: int = 0
+
+
+@dataclass(frozen=True)
+class PlaceOrderRequest:
+    restaurant_id: int
+    items: list[CartItem]
+    delivery_type: DeliveryType
+    payment_method: PaymentMethod
+    address_id: int | None = None
+    bonus_points: int = 0
+
+    def to_quote(self) -> QuoteRequest:
+        return QuoteRequest(
+            self.restaurant_id, self.items, self.delivery_type, self.address_id, self.bonus_points
+        )
 
 
 @dataclass(frozen=True)
@@ -72,6 +94,60 @@ class Quote:
 class CheckoutService:
     def __init__(self, session: Session):
         self.session = session
+        self.orders = OrderRepository(session)
+
+    def place(
+        self, user: UserRow, request: PlaceOrderRequest, idempotency_key: str | None = None
+    ) -> Order:
+        """Creates an order. Repeating a request with the same key returns the same order."""
+        if idempotency_key and (existing := self.orders.find_by_key(user.id, idempotency_key)):
+            return existing
+        try:
+            with unit_of_work(self.session):
+                order = self._build(user, request)
+                order.idempotency_key = idempotency_key
+                self.orders.add(order)
+                self._spend_bonus(user, order)
+                order.record_created()
+        except IntegrityError:
+            # A parallel request with the same key won the race: return its order.
+            if idempotency_key and (existing := self.orders.find_by_key(user.id, idempotency_key)):
+                return existing
+            raise
+        return order
+
+    def _build(self, user: UserRow, request: PlaceOrderRequest) -> Order:
+        quote = self.quote(user, request.to_quote())
+        builder = OrderBuilder().for_client(user.id).from_restaurant(quote.restaurant.id)
+        for item in quote.items:
+            builder.add_item(item.dish_id, item.name, item.unit_price, item.quantity)
+        address = quote.address
+        return (
+            builder.with_delivery(
+                request.delivery_type,
+                address.text if address else None,
+                GeoPoint(address.lat, address.lng) if address else None,
+            )
+            .paid_by(request.payment_method)
+            .priced(quote.price, quote.eta_minutes)
+            .build()
+        )
+
+    def _spend_bonus(self, user: UserRow, order: Order) -> None:
+        points = order.price.bonus_spent
+        if points == 0:
+            return
+        # Conditional UPDATE: two parallel orders cannot spend the same balance twice.
+        spent = self.session.execute(
+            update(LoyaltyAccountRow)
+            .where(LoyaltyAccountRow.user_id == user.id, LoyaltyAccountRow.balance >= points)
+            .values(balance=LoyaltyAccountRow.balance - points)
+        ).rowcount
+        if spent == 0:
+            raise ValidationError("Недостатньо бонусів", code="not_enough_bonus")
+        self.session.add(
+            BonusTransactionRow(user_id=user.id, order_id=order.id, amount=-points, kind=BonusKind.SPEND)
+        )
 
     def quote(self, user: UserRow, request: QuoteRequest) -> Quote:
         """Prices a cart on the server from the current menu. Client prices are never trusted."""

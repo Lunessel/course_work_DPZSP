@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
 import type { Role } from "@/lib/types";
 
 const ROLE_LINKS: Record<Role, { href: string; label: string }[]> = {
@@ -14,6 +15,8 @@ const ROLE_LINKS: Record<Role, { href: string; label: string }[]> = {
 
 export function Header() {
   const { user, loading, logout } = useAuth();
+  const { count } = useCart();
+  const showCart = !loading && (!user || user.role === "client");
   const router = useRouter();
 
   async function handleLogout() {
@@ -37,6 +40,11 @@ export function Header() {
         </nav>
         {!loading && (
           <div className="flex items-center gap-4 text-sm">
+            {showCart && (
+              <Link href="/cart" className="hover:text-orange-600">
+                Кошик{count > 0 && <span className="ml-1 rounded-full bg-orange-600 px-2 text-xs text-white">{count}</span>}
+              </Link>
+            )}
             {user ? (
               <>
                 <span className="text-neutral-600">{user.full_name}</span>

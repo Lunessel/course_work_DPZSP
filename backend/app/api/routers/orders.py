@@ -1,18 +1,44 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
-from app.api.schemas.orders import QuoteIn, QuoteOut
+from app.api.schemas.orders import OrderOut, PlaceOrderIn, QuoteIn, QuoteOut
 from app.domain.enums import Role
 from app.infrastructure.db import get_session
 from app.infrastructure.models import UserRow
 from app.services.checkout import CheckoutService
+from app.services.orders import OrderQueries
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 client_only = require_role(Role.CLIENT)
+IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=64)]
 
 
 @router.post("/quote", response_model=QuoteOut)
 def quote(data: QuoteIn, user: UserRow = Depends(client_only), session: Session = Depends(get_session)):
     """Prices a cart without creating an order."""
     return QuoteOut.from_quote(CheckoutService(session).quote(user, data.to_request()))
+
+
+@router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+def place_order(
+    data: PlaceOrderIn,
+    idempotency_key: IdempotencyKey = None,
+    user: UserRow = Depends(client_only),
+    session: Session = Depends(get_session),
+):
+    """Creates an order. Send the same Idempotency-Key when retrying to avoid duplicates."""
+    order = CheckoutService(session).place(user, data.to_place_request(), idempotency_key)
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order.id))
+
+
+@router.get("", response_model=list[OrderOut])
+def my_orders(user: UserRow = Depends(client_only), session: Session = Depends(get_session)):
+    return [OrderOut.from_row(row) for row in OrderQueries(session).for_client(user)]
+
+
+@router.get("/{order_id}", response_model=OrderOut)
+def get_order(order_id: int, user: UserRow = Depends(client_only), session: Session = Depends(get_session)):
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))
