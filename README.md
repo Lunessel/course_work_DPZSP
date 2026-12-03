@@ -21,7 +21,10 @@ docker compose up --build
 | Сайт | http://localhost:3000 |
 | API | http://localhost:8000/api/v1 |
 | Swagger | http://localhost:8000/api/v1/docs |
+| WebSocket (сповіщення) | ws://localhost:8000/api/v1/ws |
 | PostgreSQL | 127.0.0.1:5434 |
+
+Браузер підключається до WebSocket напряму на порт 8000 (Next.js не проксіює WebSocket). Інша адреса задається змінною `NEXT_PUBLIC_WS_URL` під час збирання фронтенду.
 
 Під час старту контейнер API застосовує міграції та додає демо-дані.
 

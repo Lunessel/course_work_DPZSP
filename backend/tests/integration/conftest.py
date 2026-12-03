@@ -14,6 +14,7 @@ from app.infrastructure.seed import ensure_settings
 from app.main import create_app
 from tests.conftest import TEST_DATABASE_URL
 from tests.factories import PASSWORD
+from tests.integration.world import World
 
 BACKEND = Path(__file__).parents[2]
 
@@ -84,3 +85,8 @@ def login_as(app):
     yield login
     for test_client in clients:
         test_client.close()
+
+
+@pytest.fixture
+def world(session, login_as):
+    return World(session, login_as)

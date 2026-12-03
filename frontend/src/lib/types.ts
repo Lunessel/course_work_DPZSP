@@ -111,6 +111,15 @@ export interface Order {
   address_text: string | null;
   eta_minutes: number;
   payment: { method: PaymentMethod; status: PaymentStatus };
+  history: { status: OrderStatus; created_at: string }[];
+  created_at: string;
+}
+
+export interface Notification {
+  id: number;
+  order_id: number | null;
+  text: string;
+  is_read: boolean;
   created_at: string;
 }
 

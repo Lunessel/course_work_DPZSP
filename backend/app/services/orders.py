@@ -7,7 +7,12 @@ from app.domain.enums import OrderStatus
 from app.domain.errors import NotFoundError
 from app.infrastructure.models import OrderRow, RestaurantRow, UserRow
 
-_LOAD = (selectinload(OrderRow.items), selectinload(OrderRow.payment), selectinload(OrderRow.restaurant))
+_LOAD = (
+    selectinload(OrderRow.items),
+    selectinload(OrderRow.payment),
+    selectinload(OrderRow.restaurant),
+    selectinload(OrderRow.history),
+)
 
 # What a restaurant still has to work on; unpaid online orders are not its business yet.
 MANAGER_QUEUE = (OrderStatus.NEW, OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY)

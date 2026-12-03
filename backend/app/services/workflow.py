@@ -12,6 +12,7 @@ from app.infrastructure.models import PaymentRow, RestaurantRow, UserRow
 from app.infrastructure.repositories import OrderRepository
 from app.infrastructure.unit_of_work import unit_of_work
 from app.services.dispatch import dispatch_lock
+from app.services.observers import build_publisher
 
 ROLE_ACTIONS: dict[Role, frozenset[OrderAction]] = {
     Role.CLIENT: frozenset({OrderAction.CANCEL}),
@@ -57,6 +58,7 @@ class OrderWorkflowService:
             order.perform(action)
             apply_payment_effects(self.session, order)
             self.orders.save(order)
+            build_publisher(self.session, user.id).publish_all(order.pull_events())
         return order
 
     def _can_see(self, user: UserRow, role: Role, order: Order) -> bool:

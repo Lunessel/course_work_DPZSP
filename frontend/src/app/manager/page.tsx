@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatTime } from "@/lib/format";
+import { useOrderUpdates } from "@/lib/realtime";
 import { DELIVERY_LABELS, PAYMENT_LABELS, type ManagedRestaurant, type ManagerOrder, type OrderStatus } from "@/lib/types";
-
-const POLL_MS = 10_000; // until live updates arrive with WebSocket
 
 type Action = { path: string; label: string; primary?: boolean; confirm?: string };
 
@@ -104,11 +103,10 @@ export default function ManagerOrdersPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : "Не вдалося завантажити заклад."));
   }, [load]);
 
-  useEffect(() => {
-    if (!restaurant) return;
-    const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [restaurant, load]);
+  // Any pushed change (or a reconnect) may affect the queue: re-read it.
+  useOrderUpdates(() => {
+    if (restaurant) void load();
+  });
 
   async function perform(order: ManagerOrder, action: Action) {
     if (action.confirm && !window.confirm(action.confirm)) return;

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PriceLines } from "@/components/PriceLines";
 import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatTime } from "@/lib/format";
+import { useOrderUpdates } from "@/lib/realtime";
 import { CANCELLABLE, DELIVERY_LABELS, ORDER_STATUS_LABELS, PAYMENT_LABELS, type Order } from "@/lib/types";
 
 type State = { status: "loading" } | { status: "missing" } | { status: "error" } | { status: "ready"; order: Order };
@@ -17,11 +18,17 @@ function OrderDetails() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<Order>(`/orders/${id}`)
       .then((order) => setState({ status: "ready", order }))
       .catch((e) => setState({ status: e instanceof ApiError && e.status === 404 ? "missing" : "error" }));
   }, [id]);
+
+  useEffect(load, [load]);
+  // Status changes arrive live; after a reconnect the order is re-read in case something was missed.
+  useOrderUpdates((message) => {
+    if (message === null || message.order_id === Number(id)) load();
+  });
 
   if (state.status === "loading") return <p className="text-neutral-500">Завантаження…</p>;
   if (state.status !== "ready") {
@@ -91,6 +98,21 @@ function OrderDetails() {
         <p>Оплата: {PAYMENT_LABELS[order.payment.method]}</p>
         <p>Орієнтовний час: ~{order.eta_minutes} хв</p>
       </section>
+      {order.history.length > 0 && (
+        <section className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+          <h2 className="mb-2 font-semibold">Хід замовлення</h2>
+          <ol className="space-y-1">
+            {order.history.map((step, index) => (
+              <li key={index} className="flex justify-between">
+                <span className={index === order.history.length - 1 ? "font-medium" : "text-neutral-600"}>
+                  {ORDER_STATUS_LABELS[step.status]}
+                </span>
+                <span className="text-neutral-500">{formatTime(step.created_at)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4">
         <ul className="space-y-1 text-sm">
           {order.items.map((item) => (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { AuthProvider } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
+import { RealtimeProvider } from "@/lib/realtime";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,10 +15,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="uk">
       <body className="min-h-screen bg-neutral-50 antialiased">
         <AuthProvider>
-          <CartProvider>
-            <Header />
-            {children}
-          </CartProvider>
+          <RealtimeProvider>
+            <CartProvider>
+              <Header />
+              {children}
+            </CartProvider>
+          </RealtimeProvider>
         </AuthProvider>
       </body>
     </html>

@@ -1,9 +1,21 @@
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_error_handlers
-from app.api.routers import account, auth, catalog, manager, orders
+from app.api.routers import account, auth, catalog, manager, notifications, orders, realtime
+from app.infrastructure import realtime as realtime_delivery
 
 API_PREFIX = "/api/v1"
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Worker threads hand WebSocket messages to this loop after a commit.
+    realtime_delivery.manager.bind(asyncio.get_running_loop())
+    yield
 
 
 def create_app() -> FastAPI:
@@ -12,6 +24,7 @@ def create_app() -> FastAPI:
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
     register_error_handlers(app)
 
@@ -26,5 +39,7 @@ def create_app() -> FastAPI:
     api.include_router(orders.router)
     api.include_router(account.router)
     api.include_router(manager.router)
+    api.include_router(notifications.router)
+    api.include_router(realtime.router)
     app.include_router(api)
     return app

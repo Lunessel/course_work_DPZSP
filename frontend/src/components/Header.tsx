@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import type { Role } from "@/lib/types";
@@ -50,6 +51,7 @@ export function Header() {
             )}
             {user ? (
               <>
+                <NotificationBell role={user.role} />
                 <span className="text-neutral-600">{user.full_name}</span>
                 <button onClick={handleLogout} className="hover:text-orange-600">
                   Вийти

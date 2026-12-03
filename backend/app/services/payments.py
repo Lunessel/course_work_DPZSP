@@ -10,6 +10,7 @@ from app.infrastructure.models import PaymentRow, UserRow
 from app.infrastructure.repositories import OrderRepository
 from app.infrastructure.unit_of_work import unit_of_work
 from app.services.dispatch import dispatch_lock
+from app.services.observers import build_publisher
 
 
 class PaymentService:
@@ -37,6 +38,7 @@ class PaymentService:
             if result.status is PaymentStatus.PAID:
                 order.perform(OrderAction.CONFIRM_PAYMENT)
                 self.orders.save(order)
+                build_publisher(self.session, user.id).publish_all(order.pull_events())
             else:
                 declined = True  # commit the failed attempt, then report it
         if declined:

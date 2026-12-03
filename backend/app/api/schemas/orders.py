@@ -106,6 +106,11 @@ class PaymentOut(BaseModel):
     status: PaymentStatus
 
 
+class StatusChangeOut(BaseModel):
+    status: OrderStatus
+    created_at: datetime
+
+
 class OrderOut(BaseModel):
     id: int
     status: OrderStatus
@@ -119,6 +124,7 @@ class OrderOut(BaseModel):
     address_text: str | None
     eta_minutes: int
     payment: PaymentOut
+    history: list[StatusChangeOut]
     created_at: datetime
 
     @classmethod
@@ -139,5 +145,6 @@ class OrderOut(BaseModel):
             address_text=row.address_text,
             eta_minutes=row.eta_minutes,
             payment=PaymentOut(method=row.payment.method, status=row.payment.status),
+            history=[StatusChangeOut(status=h.status, created_at=h.created_at) for h in row.history],
             created_at=row.created_at,
         )

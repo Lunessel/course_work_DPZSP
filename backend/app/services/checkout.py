@@ -35,6 +35,7 @@ from app.infrastructure.models import (
 )
 from app.infrastructure.repositories import OrderRepository
 from app.infrastructure.unit_of_work import unit_of_work
+from app.services.observers import build_publisher
 from app.services.settings import load_settings, loyalty_rules_from, tariff_from
 
 MAX_QUANTITY = 50
@@ -109,6 +110,7 @@ class CheckoutService:
                 self.orders.add(order)
                 self._spend_bonus(user, order)
                 order.record_created()
+                build_publisher(self.session, user.id).publish_all(order.pull_events())
         except IntegrityError:
             # A parallel request with the same key won the race: return its order.
             if idempotency_key and (existing := self.orders.find_by_key(user.id, idempotency_key)):
