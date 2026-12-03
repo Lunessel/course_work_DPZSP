@@ -170,7 +170,7 @@ function Checkout() {
         body: JSON.stringify({ ...body, payment_method: payment }),
       });
       clear();
-      router.push(`/orders/${order.id}`);
+      router.push(order.status === "awaiting_payment" ? `/orders/${order.id}/pay` : `/orders/${order.id}`);
     } catch (e) {
       setError(describe(e));
       setBusy(false);

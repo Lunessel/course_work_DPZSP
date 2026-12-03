@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
@@ -10,6 +11,7 @@ from app.infrastructure.db import get_session
 from app.infrastructure.models import UserRow
 from app.services.checkout import CheckoutService
 from app.services.orders import OrderQueries
+from app.services.payments import PaymentService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 client_only = require_role(Role.CLIENT)
@@ -41,4 +43,20 @@ def my_orders(user: UserRow = Depends(client_only), session: Session = Depends(g
 
 @router.get("/{order_id}", response_model=OrderOut)
 def get_order(order_id: int, user: UserRow = Depends(client_only), session: Session = Depends(get_session)):
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))
+
+
+class PayIn(BaseModel):
+    card_number: str = Field(max_length=32)
+
+
+@router.post("/{order_id}/pay", response_model=OrderOut)
+def pay(
+    order_id: int,
+    data: PayIn,
+    user: UserRow = Depends(client_only),
+    session: Session = Depends(get_session),
+):
+    """Simulated online payment. Test card 4000 0000 0000 0002 is always declined."""
+    PaymentService(session).pay(user, order_id, data.card_number)
     return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))

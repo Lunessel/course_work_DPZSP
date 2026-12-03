@@ -39,6 +39,21 @@ function OrderDetails() {
           {ORDER_STATUS_LABELS[order.status]}
         </span>
       </div>
+      {order.status === "awaiting_payment" && (
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-amber-50 p-4 text-sm">
+          <span>
+            {order.payment.status === "failed"
+              ? "Попередню спробу оплати відхилено. Заклад отримає замовлення після оплати."
+              : "Заклад отримає замовлення після оплати."}
+          </span>
+          <Link
+            href={`/orders/${order.id}/pay`}
+            className="shrink-0 rounded-md bg-orange-600 px-4 py-2 font-medium text-white hover:bg-orange-700"
+          >
+            Оплатити {formatMoney(order.total)}
+          </Link>
+        </div>
+      )}
       <section className="space-y-1 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
         <p>
           Заклад:{" "}
