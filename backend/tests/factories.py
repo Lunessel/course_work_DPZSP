@@ -7,6 +7,9 @@ from sqlalchemy import select
 
 from app.domain.enums import DeliveryType, OrderStatus, PaymentMethod, Role
 from app.infrastructure.models import (
+    AddressRow,
+    LoyaltyAccountRow,
+    PremiumCardRow,
     CourierProfileRow,
     CuisineRow,
     DishRow,
@@ -107,4 +110,25 @@ def make_review(session, client, restaurant, rating=5, text="Смачно") -> R
         ReviewRow(
             order_id=order.id, client_id=client.id, restaurant_id=restaurant.id, rating=rating, text=text
         ),
+    )
+
+
+def make_address(session, user, lat=49.8397, lng=24.0297, **kw) -> AddressRow:
+    values = dict(user_id=user.id, label="Дім", text="Львів, вул. Тестова, 1", lat=lat, lng=lng)
+    return _save(session, AddressRow(**(values | kw)))
+
+
+def set_bonus_balance(session, user, balance: int) -> LoyaltyAccountRow:
+    account = session.scalar(select(LoyaltyAccountRow).where(LoyaltyAccountRow.user_id == user.id))
+    if account is None:
+        account = LoyaltyAccountRow(user_id=user.id)
+    account.balance = balance
+    return _save(session, account)
+
+
+def give_premium(session, user, days=30) -> PremiumCardRow:
+    from datetime import UTC, datetime, timedelta
+
+    return _save(
+        session, PremiumCardRow(user_id=user.id, expires_at=datetime.now(UTC) + timedelta(days=days))
     )

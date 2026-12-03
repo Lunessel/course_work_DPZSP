@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_error_handlers
-from app.api.routers import auth, catalog
+from app.api.routers import auth, catalog, orders
 
 API_PREFIX = "/api/v1"
 
@@ -23,5 +23,6 @@ def create_app() -> FastAPI:
 
     api.include_router(auth.router)
     api.include_router(catalog.router)
+    api.include_router(orders.router)
     app.include_router(api)
     return app
