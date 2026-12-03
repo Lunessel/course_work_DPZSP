@@ -25,6 +25,19 @@ def current_user(
     return user
 
 
+def optional_user(
+    access_token: str | None = Cookie(default=None),
+    session: Session = Depends(get_session),
+) -> UserRow | None:
+    """For public pages: a missing or broken session just means an anonymous visitor."""
+    if not access_token:
+        return None
+    try:
+        return current_user(access_token, session)
+    except AuthenticationError:
+        return None
+
+
 def require_role(*roles: Role) -> Callable[..., UserRow]:
     def dependency(user: UserRow = Depends(current_user)) -> UserRow:
         if Role(user.role) not in roles:

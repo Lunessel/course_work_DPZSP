@@ -12,6 +12,7 @@ from app.infrastructure.models import (
     DishRow,
     OrderRow,
     RestaurantRow,
+    ReviewRow,
     UserRow,
 )
 from app.infrastructure.security import hash_password
@@ -97,3 +98,13 @@ def make_order(session, client, restaurant, status=OrderStatus.NEW, **kw) -> Ord
         eta_minutes=30,
     )
     return _save(session, OrderRow(**(values | kw)))
+
+
+def make_review(session, client, restaurant, rating=5, text="Смачно") -> ReviewRow:
+    order = make_order(session, client, restaurant, status=OrderStatus.COMPLETED)
+    return _save(
+        session,
+        ReviewRow(
+            order_id=order.id, client_id=client.id, restaurant_id=restaurant.id, rating=rating, text=text
+        ),
+    )
