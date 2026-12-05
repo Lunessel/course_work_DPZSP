@@ -128,7 +128,9 @@ class RestaurantRow(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=sql("true"))
 
     cuisine: Mapped[CuisineRow] = relationship()
-    dishes: Mapped[list["DishRow"]] = relationship(back_populates="restaurant")
+    manager: Mapped[UserRow | None] = relationship()
+    # The database deletes dishes with the restaurant (ON DELETE CASCADE).
+    dishes: Mapped[list["DishRow"]] = relationship(back_populates="restaurant", passive_deletes=True)
 
     __table_args__ = (CheckConstraint("prep_minutes BETWEEN 1 AND 240", name="prep_minutes"),)
 
@@ -186,6 +188,7 @@ class OrderRow(Base):
     payment: Mapped["PaymentRow | None"] = relationship(back_populates="order")
     restaurant: Mapped[RestaurantRow] = relationship()
     client: Mapped[UserRow] = relationship(foreign_keys=[client_id])
+    courier: Mapped[UserRow | None] = relationship(foreign_keys=[courier_id], viewonly=True)
     history: Mapped[list["OrderStatusHistoryRow"]] = relationship(
         order_by="OrderStatusHistoryRow.id", viewonly=True
     )

@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 from app.api.errors import register_error_handlers
 from app.api.routers import (
     account,
+    admin,
     auth,
     catalog,
     courier,
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     api.include_router(loyalty.router)
     api.include_router(manager.router)
     api.include_router(courier.router)
+    api.include_router(admin.router)
     api.include_router(notifications.router)
     api.include_router(realtime.router)
     app.include_router(api)

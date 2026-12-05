@@ -31,3 +31,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return body as T;
 }
+
+/** A message for the user from any error a request may throw. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.status === 422 ? "Перевірте поля форми: деякі значення некоректні." : error.message;
+  }
+  return "Немає зв'язку з сервером.";
+}

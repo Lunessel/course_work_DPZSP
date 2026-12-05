@@ -218,3 +218,72 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   online: "Онлайн карткою",
   cash: "Готівкою при отриманні",
 };
+
+export const ROLE_LABELS: Record<Role, string> = {
+  client: "Клієнт",
+  manager: "Менеджер закладу",
+  courier: "Кур'єр",
+  admin: "Адміністратор",
+};
+
+export interface Person {
+  id: number;
+  full_name: string;
+  email: string;
+}
+
+export interface AdminCuisine {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface AdminRestaurant {
+  id: number;
+  name: string;
+  description: string;
+  image_url: string | null;
+  cuisine: AdminCuisine;
+  manager: Person | null;
+  address: string;
+  lat: number;
+  lng: number;
+  prep_minutes: number;
+  is_active: boolean;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  full_name: string;
+  phone: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+  restaurant: { id: number; name: string } | null;
+  courier: { on_shift: boolean; active_order_id: number | null } | null;
+}
+
+export interface AdminOrder extends Order {
+  client: Person;
+  courier: Person | null;
+}
+
+export type AssignmentAlgorithm = "nearest" | "least_loaded";
+
+export interface AdminSettings {
+  base_fee: string;
+  per_km: string;
+  express_factor: string;
+  default_distance_km: number;
+  minutes_per_km: number;
+  express_time_factor: number;
+  bonus_percent: string;
+  bonus_max_share: string;
+  discount_tiers: [number, string][];
+  premium_price: string;
+  premium_days: number;
+  premium_enabled: boolean;
+  assignment_algorithm: AssignmentAlgorithm;
+  tracking_speed: number;
+}
