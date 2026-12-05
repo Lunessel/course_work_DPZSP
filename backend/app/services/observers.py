@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from app.domain.enums import OrderStatus
 from app.domain.orders.entities import OrderStatusChanged
 from app.domain.orders.events import OrderEventPublisher, OrderObserver
-from app.infrastructure.models import NotificationRow, OrderStatusHistoryRow, RestaurantRow
-from app.infrastructure.realtime import enqueue_after_commit
+from app.infrastructure.models import OrderStatusHistoryRow, RestaurantRow
+from app.services.dispatch import DispatchService
+from app.services.notify import push_order_update
 
 S = OrderStatus
 
@@ -88,25 +89,33 @@ class NotificationObserver(OrderObserver):
             recipients.append((order.courier_id, courier_text(event)))
 
         for user_id, template in recipients:
-            notification = None
-            if template is not None and user_id != self.actor_id:
-                row = NotificationRow(
-                    user_id=user_id, order_id=order.id, text=template.format(id=order.id)
-                )
-                self.session.add(row)
-                self.session.flush()
-                notification = {"id": row.id, "text": row.text}
-            payload = {
-                "type": "order_status",
-                "order_id": order.id,
-                "status": event.current.value,
-                "notification": notification,
-            }
-            enqueue_after_commit(self.session, user_id, payload)
+            text = None if template is None or user_id == self.actor_id else template.format(id=order.id)
+            push_order_update(self.session, user_id, order.id, event.current, text)
+
+
+class CourierAssignmentObserver(OrderObserver):
+    """Sends a courier to accepted orders and frees couriers when an order ends.
+
+    Attached last, so a courier hears about a cancellation before being released.
+    The use case already holds `dispatch_lock`.
+    """
+
+    def __init__(self, dispatch: DispatchService):
+        self.dispatch = dispatch
+
+    def on_status_changed(self, event: OrderStatusChanged) -> None:
+        order = event.order
+        if event.current is S.ACCEPTED:
+            self.dispatch.assign(order)
+        elif event.current is S.COMPLETED and order.is_delivery:
+            self.dispatch.finish_delivery(order)
+        elif event.current is S.CANCELLED:
+            self.dispatch.release(order)
 
 
 def build_publisher(session: Session, actor_id: int | None = None) -> OrderEventPublisher:
     publisher = OrderEventPublisher()
     publisher.attach(HistoryObserver(session))
     publisher.attach(NotificationObserver(session, actor_id))
+    publisher.attach(CourierAssignmentObserver(DispatchService(session)))
     return publisher

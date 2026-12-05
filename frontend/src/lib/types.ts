@@ -138,6 +138,33 @@ export interface ManagedRestaurant {
 /** Statuses in which the client may still cancel: the kitchen has not started yet. */
 export const CANCELLABLE: OrderStatus[] = ["awaiting_payment", "new", "accepted"];
 
+export interface Place {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+}
+
+export interface CourierOrder {
+  id: number;
+  status: OrderStatus;
+  delivery_type: DeliveryType;
+  restaurant: Place;
+  client: Place;
+  client_phone: string;
+  items: { dish_id: number; name: string; unit_price: string; quantity: number }[];
+  total: string;
+  payment: { method: PaymentMethod; status: PaymentStatus };
+}
+
+export interface CourierState {
+  on_shift: boolean;
+  lat: number | null;
+  lng: number | null;
+  deliveries_in_shift: number;
+  order: CourierOrder | null;
+}
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_payment: "Очікує оплати",
   new: "Нове",
