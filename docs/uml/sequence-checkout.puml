@@ -1,0 +1,77 @@
+@startuml sequence-checkout
+title Оформлення → оплата → прийняття → призначення кур'єра
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+autonumber
+
+actor "Клієнт" as Client
+actor "Менеджер" as Manager
+participant "Next.js" as Web
+participant "FastAPI\n/api/v1" as API
+participant "CheckoutService" as Checkout
+participant "DeliveryStrategy\n<<Strategy>>" as Delivery
+participant "PriceCalculator\n<<Decorator>>" as Price
+participant "OrderBuilder\n<<Builder>>" as Builder
+participant "PaymentService" as PaySvc
+participant "PaymentCreator\n<<Factory Method>>" as Creator
+participant "OrderWorkflowService" as Workflow
+participant "Order\n<<State>>" as Order
+participant "OrderEventPublisher\n<<Observer>>" as Publisher
+participant "DispatchService" as Dispatch
+participant "CourierAssignmentStrategy\n<<Strategy>>" as Assign
+database "PostgreSQL" as DB
+participant "WebSocket" as WS
+
+== Оформлення ==
+Client -> Web : кошик, адреса, «Замовити»
+Web -> API : POST /orders (Idempotency-Key)
+API -> Checkout : place(user, request, key)
+Checkout -> Delivery : quote(km, prep_minutes)
+Delivery --> Checkout : fee, minutes
+Checkout -> Price : calculate()
+note right of Price
+  Base → LoyaltyDiscount → Bonus
+  → DeliveryFee → PremiumDelivery
+end note
+Price --> Checkout : PriceBreakdown
+Checkout -> Builder : for_client().from_restaurant()\n.add_item()….with_delivery()\n.paid_by().priced().build()
+Builder --> Checkout : Order (AWAITING_PAYMENT)
+Checkout -> DB : INSERT order, items, payment(pending)\nсписання бонусів
+Checkout -> Publisher : publish_all(events)
+Publisher -> DB : HistoryObserver: історія статусів
+Checkout -> DB : COMMIT
+API --> Web : 201 Order
+
+== Оплата ==
+Client -> Web : номер картки
+Web -> API : POST /orders/{id}/pay
+API -> PaySvc : pay(user, order_id, card)
+PaySvc -> DB : pg_advisory_xact_lock, SELECT … FOR UPDATE
+PaySvc -> Creator : payment_creator_for(ONLINE).pay(total, card)
+Creator -> Creator : create_processor()
+Creator --> PaySvc : PaymentResult(PAID)
+PaySvc -> Order : perform(CONFIRM_PAYMENT)
+Order --> PaySvc : NEW
+PaySvc -> Publisher : publish_all(events)
+Publisher -> DB : історія, сповіщення менеджеру
+PaySvc -> DB : COMMIT
+DB --> WS : after_commit
+WS -> Manager : «Нове замовлення №…»
+
+== Прийняття і призначення кур'єра ==
+Manager -> API : POST /manager/orders/{id}/accept
+API -> Workflow : perform(user, order_id, ACCEPT)
+Workflow -> DB : pg_advisory_xact_lock, SELECT … FOR UPDATE
+Workflow -> Order : perform(ACCEPT)
+Order --> Workflow : ACCEPTED
+Workflow -> Publisher : publish_all(events)
+Publisher -> DB : HistoryObserver, NotificationObserver
+Publisher -> Dispatch : CourierAssignmentObserver → assign(order)
+Dispatch -> DB : вільні кур'єри на зміні
+Dispatch -> Assign : choose(candidates, restaurant)
+Assign --> Dispatch : кур'єр (або None — замовлення чекає)
+Dispatch -> DB : orders.courier_id = …
+Workflow -> DB : COMMIT
+DB --> WS : after_commit
+WS -> Client : «Замовлення прийнято»
+@enduml

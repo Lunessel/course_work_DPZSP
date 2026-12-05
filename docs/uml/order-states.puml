@@ -1,0 +1,40 @@
+@startuml order-states
+title Життєвий цикл замовлення (State)
+skinparam shadowing false
+hide empty description
+
+state "AWAITING_PAYMENT\nочікує оплати" as AWAITING_PAYMENT
+state "NEW\nнове" as NEW
+state "ACCEPTED\nприйняте" as ACCEPTED
+state "PREPARING\nготується" as PREPARING
+state "READY\nготове" as READY
+state "DELIVERING\nдоставляється" as DELIVERING
+state "COMPLETED\nзавершене" as COMPLETED
+state "CANCELLED\nскасоване" as CANCELLED
+
+[*] --> AWAITING_PAYMENT : онлайн-оплата
+[*] --> NEW : готівка
+AWAITING_PAYMENT --> NEW : confirm_payment\n[система після оплати]
+NEW --> ACCEPTED : accept\n[менеджер] / призначити кур'єра
+NEW --> CANCELLED : reject\n[менеджер]
+ACCEPTED --> PREPARING : prepare\n[менеджер]
+PREPARING --> READY : mark_ready\n[менеджер]
+READY --> DELIVERING : pick_up\n[призначений кур'єр]\n/ зберегти маршрут
+READY --> COMPLETED : hand_over\n[менеджер, самовивіз]
+DELIVERING --> COMPLETED : deliver\n[призначений кур'єр]
+AWAITING_PAYMENT --> CANCELLED : cancel\n[клієнт]
+NEW --> CANCELLED : cancel\n[клієнт]
+ACCEPTED --> CANCELLED : cancel\n[клієнт]
+COMPLETED --> [*]
+CANCELLED --> [*]
+
+note right of CANCELLED
+  повернення оплати,
+  повернення бонусів,
+  звільнення кур'єра
+end note
+note right of COMPLETED
+  готівка фіксується,
+  нараховуються бонуси
+end note
+@enduml

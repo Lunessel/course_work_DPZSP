@@ -1,0 +1,223 @@
+@startuml er
+title Сервіс доставки їжі: модель даних (PostgreSQL)
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+
+entity users {
+  * id : serial <<PK>>
+  --
+  * email : varchar(254) <<UQ>>
+  * password_hash : varchar(255)
+  * full_name : varchar(120)
+  * phone : varchar(20)
+  * role : client | manager | courier | admin
+  * is_active : bool
+  * created_at : timestamptz
+}
+
+entity courier_profiles {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK, UQ>>
+  * on_shift : bool
+  shift_started_at : timestamptz
+  lat : float
+  lng : float
+}
+
+entity addresses {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK>>
+  * label : varchar(50)
+  * text : varchar(255)
+  * lat : float
+  * lng : float
+}
+
+entity cuisines {
+  * id : serial <<PK>>
+  --
+  * name : varchar(50) <<UQ>>
+  * slug : varchar(50) <<UQ>>
+}
+
+entity restaurants {
+  * id : serial <<PK>>
+  --
+  * name : varchar(120)
+  * description : text
+  image_url : varchar(500)
+  * cuisine_id : int <<FK>>
+  manager_id : int <<FK, UQ>>
+  * address : varchar(255)
+  * lat : float
+  * lng : float
+  * prep_minutes : int (1..240)
+  * is_active : bool
+}
+
+entity dishes {
+  * id : serial <<PK>>
+  --
+  * restaurant_id : int <<FK>>
+  * name : varchar(120)
+  * description : text
+  * price : numeric(10,2) > 0
+  * category : varchar(50)
+  image_url : varchar(500)
+  * is_available : bool
+}
+
+entity orders {
+  * id : serial <<PK>>
+  --
+  * client_id : int <<FK>>
+  * restaurant_id : int <<FK>>
+  courier_id : int <<FK>>
+  * status : order_status
+  * delivery_type : standard | express | pickup
+  * payment_method : online | cash
+  address_text : varchar(255)
+  address_lat, address_lng : float
+  * price_lines : jsonb
+  * food_total : numeric(10,2)
+  * bonus_spent : int
+  * total : numeric(10,2)
+  * eta_minutes : int
+  route : jsonb
+  * route_approximate : bool
+  route_duration_s : float
+  delivering_started_at : timestamptz
+  completed_at : timestamptz
+  * created_at : timestamptz
+  idempotency_key : varchar(64)
+  ..
+  UQ (client_id, idempotency_key)
+  UQ (courier_id) WHERE незавершене
+}
+
+entity order_items {
+  * id : serial <<PK>>
+  --
+  * order_id : int <<FK>>
+  * dish_id : int <<FK>>
+  * name : varchar(120)
+  * unit_price : numeric(10,2)
+  * quantity : int (1..50)
+}
+
+entity payments {
+  * id : serial <<PK>>
+  --
+  * order_id : int <<FK, UQ>>
+  * method : online | cash
+  * status : pending | paid | failed | refunded | cancelled
+  * amount : numeric(10,2)
+  reference : varchar(64)
+  * created_at, updated_at : timestamptz
+}
+
+entity order_status_history {
+  * id : serial <<PK>>
+  --
+  * order_id : int <<FK>>
+  previous : order_status
+  * status : order_status
+  * created_at : timestamptz
+}
+
+entity reviews {
+  * id : serial <<PK>>
+  --
+  * order_id : int <<FK, UQ>>
+  * client_id : int <<FK>>
+  * restaurant_id : int <<FK>>
+  * rating : int (1..5)
+  * text : text
+  * created_at : timestamptz
+}
+
+entity favorites {
+  * user_id : int <<PK, FK>>
+  * restaurant_id : int <<PK, FK>>
+}
+
+entity loyalty_accounts {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK, UQ>>
+  * balance : int >= 0
+}
+
+entity bonus_transactions {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK>>
+  order_id : int <<FK>>
+  * amount : int
+  * kind : earn | spend | refund
+  * created_at : timestamptz
+  ..
+  UQ (order_id, kind)
+}
+
+entity premium_cards {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK, UQ>>
+  * expires_at : timestamptz
+}
+
+entity notifications {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK>>
+  order_id : int <<FK>>
+  * text : varchar(255)
+  * is_read : bool
+  * created_at : timestamptz
+}
+
+entity settings {
+  * id : int = 1 <<PK>>
+  --
+  base_fee, per_km : numeric(10,2)
+  express_factor : numeric(4,2)
+  default_distance_km, minutes_per_km : float
+  express_time_factor : float
+  bonus_percent : numeric(5,2)
+  bonus_max_share : numeric(3,2)
+  discount_tiers : jsonb
+  premium_price : numeric(10,2)
+  premium_days : int
+  premium_enabled : bool
+  assignment_algorithm : nearest | least_loaded
+  tracking_speed : float
+}
+
+users ||--o| courier_profiles
+users ||--o{ addresses
+users ||--o| loyalty_accounts
+users ||--o{ bonus_transactions
+users ||--o| premium_cards
+users ||--o{ notifications
+users ||--o{ favorites
+users |o--o| restaurants : керує
+cuisines ||--o{ restaurants
+restaurants ||--o{ dishes
+restaurants ||--o{ favorites
+restaurants ||--o{ orders
+users ||--o{ orders : клієнт
+users |o--o{ orders : кур'єр
+orders ||--|{ order_items
+dishes ||--o{ order_items
+orders ||--|| payments
+orders ||--o{ order_status_history
+orders ||--o| reviews
+restaurants ||--o{ reviews
+users ||--o{ reviews
+orders |o--o{ bonus_transactions
+orders |o--o{ notifications
+@enduml

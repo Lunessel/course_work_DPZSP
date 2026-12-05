@@ -1,0 +1,77 @@
+@startuml use-case
+title Сервіс доставки їжі: варіанти використання
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor "Клієнт" as Client
+actor "Менеджер закладу" as Manager
+actor "Кур'єр" as Courier
+actor "Адміністратор" as Admin
+actor "Гість" as Guest
+Guest <|-- Client
+
+rectangle "Сервіс доставки їжі" {
+  usecase "Переглянути каталог\nі фільтрувати заклади" as UC_Catalog
+  usecase "Зареєструватися / увійти" as UC_Auth
+  usecase "Оформити замовлення" as UC_Order
+  usecase "Розрахувати вартість\nі час доставки" as UC_Quote
+  usecase "Сплатити онлайн" as UC_Pay
+  usecase "Списати бонуси" as UC_Bonus
+  usecase "Відстежити доставку\nна карті" as UC_Track
+  usecase "Скасувати замовлення" as UC_Cancel
+  usecase "Повторити замовлення" as UC_Repeat
+  usecase "Залишити відгук" as UC_Review
+  usecase "Керувати улюбленими\nй адресами" as UC_Fav
+  usecase "Купити преміум-картку" as UC_Premium
+  usecase "Отримувати сповіщення" as UC_Notify
+
+  usecase "Прийняти / відхилити\nзамовлення" as UC_Accept
+  usecase "Готувати й видати\nзамовлення" as UC_Cook
+  usecase "Керувати меню" as UC_Menu
+
+  usecase "Почати / завершити зміну" as UC_Shift
+  usecase "Забрати й доставити\nзамовлення" as UC_Deliver
+
+  usecase "Керувати закладами\nй кухнями" as UC_Restaurants
+  usecase "Керувати користувачами\nй ролями" as UC_Users
+  usecase "Перепризначити кур'єра" as UC_Reassign
+  usecase "Змінити тарифи\nй правила" as UC_Settings
+  usecase "Переглянути всі замовлення" as UC_AllOrders
+
+  usecase "Автоматично призначити\nкур'єра" as UC_Assign
+}
+
+Guest --> UC_Catalog
+Guest --> UC_Auth
+Client --> UC_Order
+Client --> UC_Track
+Client --> UC_Cancel
+Client --> UC_Repeat
+Client --> UC_Review
+Client --> UC_Fav
+Client --> UC_Premium
+Client --> UC_Notify
+
+UC_Order ..> UC_Quote : <<include>>
+UC_Pay ..> UC_Order : <<extend>>
+UC_Bonus ..> UC_Order : <<extend>>
+UC_Repeat ..> UC_Quote : <<include>>
+
+Manager --> UC_Accept
+Manager --> UC_Cook
+Manager --> UC_Menu
+Manager --> UC_Notify
+UC_Accept ..> UC_Assign : <<include>>
+
+Courier --> UC_Shift
+Courier --> UC_Deliver
+Courier --> UC_Notify
+UC_Shift ..> UC_Assign : <<include>>
+
+Admin --> UC_Restaurants
+Admin --> UC_Users
+Admin --> UC_Reassign
+Admin --> UC_Settings
+Admin --> UC_AllOrders
+@enduml

@@ -1,0 +1,241 @@
+@startuml classes
+' Class diagram of the GoF patterns. Each pattern has its own colour (see the legend).
+' Every class here exists in backend/app: docs/uml/check_classes.py verifies it.
+title Сервіс доставки їжі: класи та GoF-патерни
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+hide empty members
+left to right direction
+
+' ---- Prototype + State context + Builder product ----------------------------------
+package "Замовлення" {
+  class Order <<Prototype, State context>> #F8BBD0 {
+    +id: int
+    +status: OrderStatus
+    +items: list[OrderItem]
+    +price: PriceBreakdown
+    +courier_id: int
+    +events: list[OrderStatusChanged]
+    +clone(): Order
+    +reprice(items, price, eta_minutes)
+    +perform(action: OrderAction)
+  }
+  class OrderItem #F8BBD0
+  class OrderStatusChanged
+  Order *-- "1..*" OrderItem
+  Order o-- "*" OrderStatusChanged
+}
+
+' ---- Builder ---------------------------------------------------------------------
+class OrderBuilder <<Builder>> #B2DFDB {
+  +for_client(client_id): OrderBuilder
+  +from_restaurant(restaurant_id): OrderBuilder
+  +add_item(dish_id, name, unit_price, quantity): OrderBuilder
+  +with_delivery(type, address, point): OrderBuilder
+  +paid_by(method): OrderBuilder
+  +priced(price, eta_minutes): OrderBuilder
+  +build(): Order
+}
+OrderBuilder ..> Order : <<create>>
+
+' ---- State -----------------------------------------------------------------------
+package "State" {
+  abstract class OrderState <<State>> #FFE0B2 {
+    +confirm_payment(order)
+    +accept(order)
+    +reject(order)
+    +prepare(order)
+    +mark_ready(order)
+    +pick_up(order)
+    +deliver(order)
+    +hand_over(order)
+    +cancel(order)
+  }
+  class AwaitingPaymentState #FFE0B2
+  class NewState #FFE0B2
+  class AcceptedState #FFE0B2
+  class PreparingState #FFE0B2
+  class ReadyState #FFE0B2
+  class DeliveringState #FFE0B2
+  class CompletedState #FFE0B2
+  class CancelledState #FFE0B2
+  OrderState <|-- AwaitingPaymentState
+  OrderState <|-- NewState
+  OrderState <|-- AcceptedState
+  OrderState <|-- PreparingState
+  OrderState <|-- ReadyState
+  OrderState <|-- DeliveringState
+  OrderState <|-- CompletedState
+  OrderState <|-- CancelledState
+}
+Order ..> OrderState : state_for(status)
+
+' ---- Strategy: delivery -----------------------------------------------------------
+package "Strategy: доставка" {
+  abstract class DeliveryStrategy <<Strategy>> #C8E6C9 {
+    +quote(km, prep_minutes): DeliveryQuote
+  }
+  class StandardDelivery #C8E6C9
+  class ExpressDelivery #C8E6C9
+  class PickupDelivery #C8E6C9
+  class DeliveryTariff
+  DeliveryStrategy <|-- StandardDelivery
+  DeliveryStrategy <|-- ExpressDelivery
+  DeliveryStrategy <|-- PickupDelivery
+  DeliveryStrategy o-- DeliveryTariff
+}
+
+' ---- Strategy: courier assignment -------------------------------------------------
+package "Strategy: призначення кур'єра" {
+  abstract class CourierAssignmentStrategy <<Strategy>> #C8E6C9 {
+    +choose(candidates, target): CourierCandidate
+  }
+  class NearestCourierStrategy #C8E6C9
+  class LeastLoadedCourierStrategy #C8E6C9
+  class CourierCandidate
+  CourierAssignmentStrategy <|-- NearestCourierStrategy
+  CourierAssignmentStrategy <|-- LeastLoadedCourierStrategy
+  CourierAssignmentStrategy ..> CourierCandidate
+}
+
+' ---- Decorator --------------------------------------------------------------------
+package "Decorator: ціна" {
+  abstract class PriceCalculator <<Component>> #E1BEE7 {
+    +calculate(): PriceBreakdown
+  }
+  class BasePriceCalculator <<Concrete component>> #E1BEE7
+  abstract class PriceDecorator <<Decorator>> #E1BEE7 {
+    -_inner: PriceCalculator
+    +calculate(): PriceBreakdown
+  }
+  class LoyaltyDiscountDecorator #E1BEE7
+  class BonusDecorator #E1BEE7
+  class DeliveryFeeDecorator #E1BEE7
+  class PremiumDeliveryDecorator #E1BEE7
+  class PriceBreakdown
+  PriceCalculator <|-- BasePriceCalculator
+  PriceCalculator <|-- PriceDecorator
+  PriceDecorator o-- PriceCalculator : _inner
+  PriceDecorator <|-- LoyaltyDiscountDecorator
+  PriceDecorator <|-- BonusDecorator
+  PriceDecorator <|-- DeliveryFeeDecorator
+  PriceDecorator <|-- PremiumDeliveryDecorator
+  PriceCalculator ..> PriceBreakdown
+}
+Order o-- PriceBreakdown
+
+' ---- Factory Method ---------------------------------------------------------------
+package "Factory Method: оплата" {
+  abstract class PaymentCreator <<Creator>> #BBDEFB {
+    +{abstract} create_processor(): PaymentProcessor
+    +pay(amount, card): PaymentResult
+    +settle(status)
+    +refund(status)
+  }
+  class OnlinePaymentCreator #BBDEFB
+  class CashPaymentCreator #BBDEFB
+  abstract class PaymentProcessor <<Product>> #BBDEFB {
+    +charge(amount, card): PaymentResult
+    +settle(status)
+    +refund(status)
+  }
+  class OnlinePaymentProcessor #BBDEFB
+  class CashPaymentProcessor #BBDEFB
+  PaymentCreator <|-- OnlinePaymentCreator
+  PaymentCreator <|-- CashPaymentCreator
+  PaymentProcessor <|-- OnlinePaymentProcessor
+  PaymentProcessor <|-- CashPaymentProcessor
+  OnlinePaymentCreator ..> OnlinePaymentProcessor : <<create>>
+  CashPaymentCreator ..> CashPaymentProcessor : <<create>>
+  PaymentCreator ..> PaymentProcessor
+}
+
+' ---- Observer ---------------------------------------------------------------------
+package "Observer: події замовлення" {
+  class OrderEventPublisher <<Subject>> #FFF9C4 {
+    +attach(observer)
+    +publish(event)
+    +publish_all(events)
+  }
+  interface OrderObserver <<Observer>> #FFF9C4 {
+    +on_status_changed(event)
+  }
+  class HistoryObserver #FFF9C4
+  class NotificationObserver #FFF9C4
+  class LoyaltyObserver #FFF9C4
+  class CourierAssignmentObserver #FFF9C4
+  OrderEventPublisher o-- "*" OrderObserver
+  OrderObserver <|.. HistoryObserver
+  OrderObserver <|.. NotificationObserver
+  OrderObserver <|.. LoyaltyObserver
+  OrderObserver <|.. CourierAssignmentObserver
+}
+OrderEventPublisher ..> OrderStatusChanged
+
+' ---- Adapter ----------------------------------------------------------------------
+package "Adapter: маршрут" {
+  interface RouteProvider <<Target>> #D7CCC8 {
+    +build(start, end): Route
+  }
+  class OsrmRouteAdapter <<Adapter>> #D7CCC8
+  class StraightLineRouteProvider #D7CCC8
+  class FallbackRouteProvider #D7CCC8
+  class Route
+  RouteProvider <|.. OsrmRouteAdapter
+  RouteProvider <|.. StraightLineRouteProvider
+  RouteProvider <|.. FallbackRouteProvider
+  FallbackRouteProvider o-- "2" RouteProvider : primary, backup
+  RouteProvider ..> Route
+}
+note bottom of OsrmRouteAdapter
+  Перетворює JSON відповіді OSRM
+  (GeoJSON [lng, lat]) на Route
+end note
+
+' ---- Application services (clients of the patterns) --------------------------------
+package "Сервіси (клієнти патернів)" {
+  class CheckoutService {
+    +quote(user, request): Quote
+    +place(user, request, key): Order
+    +repeat(user, order_id, key): Order
+  }
+  class OrderWorkflowService {
+    +perform(user, order_id, action): Order
+  }
+  class DispatchService {
+    +assign(order)
+    +reassign(order_id, courier_id)
+    +set_shift(user, on_shift, point)
+  }
+  class PaymentService {
+    +pay(user, order_id, card_number): Order
+  }
+}
+CheckoutService ..> OrderBuilder
+CheckoutService ..> Order : clone()
+CheckoutService ..> DeliveryStrategy
+CheckoutService ..> PriceCalculator
+CheckoutService ..> PaymentCreator
+CheckoutService ..> OrderEventPublisher
+OrderWorkflowService ..> Order : perform()
+OrderWorkflowService ..> OrderEventPublisher
+OrderWorkflowService ..> RouteProvider
+CourierAssignmentObserver --> DispatchService
+DispatchService ..> CourierAssignmentStrategy
+PaymentService ..> PaymentCreator
+
+legend right
+  |= Колір |= Патерн |
+  |<#F8BBD0>| Prototype (Order.clone) |
+  |<#B2DFDB>| Builder |
+  |<#FFE0B2>| State |
+  |<#C8E6C9>| Strategy (доставка, кур'єр) |
+  |<#E1BEE7>| Decorator |
+  |<#BBDEFB>| Factory Method |
+  |<#FFF9C4>| Observer |
+  |<#D7CCC8>| Adapter |
+endlegend
+@enduml
