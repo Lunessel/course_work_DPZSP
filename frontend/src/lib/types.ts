@@ -112,6 +112,7 @@ export interface Order {
   eta_minutes: number;
   payment: { method: PaymentMethod; status: PaymentStatus };
   history: { status: OrderStatus; created_at: string }[];
+  review: { rating: number; text: string } | null;
   created_at: string;
 }
 

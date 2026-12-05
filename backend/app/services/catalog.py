@@ -29,6 +29,7 @@ class CatalogFilter:
     min_rating: float | None = None
     q: str | None = None
     point: GeoPoint | None = None
+    favorites_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -153,6 +154,8 @@ class CatalogService:
             .where(RestaurantRow.is_active.is_(True))
             .order_by(ratings.c.rating.desc().nulls_last(), RestaurantRow.name)
         )
+        if filters.favorites_only:
+            query = query.where(is_favorite)
         if filters.cuisine:
             query = query.where(CuisineRow.slug == filters.cuisine)
         if filters.max_price is not None:

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FormError, SubmitButton } from "@/components/forms";
-import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { Loyalty, Premium } from "@/lib/types";
@@ -166,11 +165,9 @@ function LoyaltyDetails() {
 
 export default function LoyaltyPage() {
   return (
-    <RequireRole role="client">
-      <main className="mx-auto max-w-3xl space-y-6 p-6">
-        <h1 className="text-2xl font-bold">Бонуси й преміум</h1>
-        <LoyaltyDetails />
-      </main>
-    </RequireRole>
+    <main className="mx-auto max-w-5xl space-y-6 p-6">
+      <h1 className="text-2xl font-bold">Бонуси й преміум</h1>
+      <LoyaltyDetails />
+    </main>
   );
 }

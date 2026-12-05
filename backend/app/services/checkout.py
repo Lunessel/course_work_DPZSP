@@ -1,4 +1,5 @@
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -11,7 +12,7 @@ from app.domain.delivery import StandardDelivery, delivery_strategy_for
 from app.domain.errors import ConflictError, NotFoundError, ValidationError
 from app.domain.geo import GeoPoint, distance_km
 from app.domain.orders.builder import OrderBuilder
-from app.domain.orders.entities import Order
+from app.domain.orders.entities import Order, OrderItem
 from app.domain.enums import DeliveryType, OrderStatus, PaymentMethod
 from app.domain.pricing import (
     BasePriceCalculator,
@@ -101,11 +102,34 @@ class CheckoutService:
         self, user: UserRow, request: PlaceOrderRequest, idempotency_key: str | None = None
     ) -> Order:
         """Creates an order. Repeating a request with the same key returns the same order."""
+        return self._create(user, idempotency_key, lambda: self._build(user, request))
+
+    def repeat(self, user: UserRow, order_id: int, idempotency_key: str | None = None) -> Order:
+        """Places the same order again (GoF Prototype) at today's prices, without spending points.
+
+        The address, delivery and payment are taken from the original order.
+        Unavailable dishes or a closed restaurant -> 409 and nothing is created.
+        """
+        return self._create(user, idempotency_key, lambda: self._repeat_draft(user, order_id))
+
+    def _repeat_draft(self, user: UserRow, order_id: int) -> Order:
+        source = self.orders.get(order_id)
+        if source.client_id != user.id:
+            raise NotFoundError("Замовлення не знайдено")
+        draft = source.clone()
+        restaurant = self._restaurant(draft.restaurant_id)
+        items = self._items(restaurant, [CartItem(i.dish_id, i.quantity) for i in draft.items])
+        price, minutes = self._price(user, restaurant, items, draft.delivery_type, draft.address_point, 0)
+        draft.reprice([OrderItem(i.dish_id, i.name, i.unit_price, i.quantity) for i in items], price, minutes)
+        return draft
+
+    def _create(self, user: UserRow, idempotency_key: str | None, make: Callable[[], Order]) -> Order:
+        """Shared by place and repeat: idempotency, saving, points, payment row, creation event."""
         if idempotency_key and (existing := self.orders.find_by_key(user.id, idempotency_key)):
             return existing
         try:
             with unit_of_work(self.session):
-                order = self._build(user, request)
+                order = make()
                 order.idempotency_key = idempotency_key
                 self.orders.add(order)
                 self._spend_bonus(user, order)
@@ -156,24 +180,35 @@ class CheckoutService:
         restaurant = self._restaurant(request.restaurant_id)
         items = self._items(restaurant, request.items)
         address = self._address(user, request)
+        point = None if address is None else GeoPoint(address.lat, address.lng)
+        bonus = self._bonus_points(user, request)
+        price, minutes = self._price(user, restaurant, items, request.delivery_type, point, bonus)
+        return Quote(restaurant, items, price, minutes, address)
+
+    def _price(
+        self,
+        user: UserRow,
+        restaurant: RestaurantRow,
+        items: list[QuotedItem],
+        delivery_type: DeliveryType,
+        point: GeoPoint | None,
+        bonus_points: int,
+    ) -> tuple[PriceBreakdown, int]:
+        """The decorator chain: dishes -> discount -> points -> delivery -> premium."""
         settings = load_settings(self.session)
         tariff = tariff_from(settings)
-
-        km = 0.0
-        if address is not None:
-            km = distance_km(GeoPoint(restaurant.lat, restaurant.lng), GeoPoint(address.lat, address.lng))
-        delivery = delivery_strategy_for(request.delivery_type, tariff).quote(km, restaurant.prep_minutes)
+        km = 0.0 if point is None else distance_km(GeoPoint(restaurant.lat, restaurant.lng), point)
+        delivery = delivery_strategy_for(delivery_type, tariff).quote(km, restaurant.prep_minutes)
 
         calculator: PriceCalculator = BasePriceCalculator([(i.unit_price, i.quantity) for i in items])
         rules = loyalty_rules_from(settings)
         calculator = LoyaltyDiscountDecorator(calculator, rules.discount_for(self._completed_orders(user)))
-        calculator = BonusDecorator(calculator, self._bonus_points(user, request), rules.bonus_max_share)
+        calculator = BonusDecorator(calculator, bonus_points, rules.bonus_max_share)
         calculator = DeliveryFeeDecorator(calculator, delivery.fee)
         if settings.premium_enabled and self._has_premium(user):
             standard_fee = StandardDelivery(tariff).quote(km, restaurant.prep_minutes).fee
             calculator = PremiumDeliveryDecorator(calculator, standard_fee)
-
-        return Quote(restaurant, items, calculator.calculate(), delivery.minutes, address)
+        return calculator.calculate(), delivery.minutes
 
     def _restaurant(self, restaurant_id: int) -> RestaurantRow:
         restaurant = self.session.get(RestaurantRow, restaurant_id)

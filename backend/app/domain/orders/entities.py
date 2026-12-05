@@ -61,6 +61,29 @@ class Order:
     def is_delivery(self) -> bool:
         return self.delivery_type is not DeliveryType.PICKUP
 
+    def clone(self) -> "Order":
+        """A new draft with the same restaurant, dishes, delivery and payment (GoF Prototype).
+
+        Only what the client chose is copied. Identity, courier, route, timestamps
+        and events belong to the original order and start empty; prices are
+        recalculated by the caller through `reprice()`.
+        """
+        return Order(
+            client_id=self.client_id,
+            restaurant_id=self.restaurant_id,
+            items=list(self.items),
+            delivery_type=self.delivery_type,
+            payment_method=self.payment_method,
+            price=self.price,
+            eta_minutes=self.eta_minutes,
+            status=initial_status(self.payment_method),
+            address_text=self.address_text,
+            address_point=self.address_point,
+        )
+
+    def reprice(self, items: list[OrderItem], price: PriceBreakdown, eta_minutes: int) -> None:
+        self.items, self.price, self.eta_minutes = list(items), price, eta_minutes
+
     def perform(self, action: OrderAction) -> None:
         """Applies an action; the current state decides whether it is allowed (GoF State)."""
         handler = getattr(state_for(self.status), action.value)

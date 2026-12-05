@@ -189,6 +189,7 @@ class OrderRow(Base):
     history: Mapped[list["OrderStatusHistoryRow"]] = relationship(
         order_by="OrderStatusHistoryRow.id", viewonly=True
     )
+    review: Mapped["ReviewRow | None"] = relationship(viewonly=True)
 
     __table_args__ = (
         UniqueConstraint("client_id", "idempotency_key", name="uq_orders_client_idempotency_key"),

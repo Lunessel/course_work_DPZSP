@@ -10,7 +10,7 @@ import type { Role } from "@/lib/types";
 const ROLE_LINKS: Record<Role, { href: string; label: string }[]> = {
   client: [
     { href: "/", label: "Заклади" },
-    { href: "/account/loyalty", label: "Бонуси й преміум" },
+    { href: "/account/orders", label: "Мій кабінет" },
   ],
   manager: [
     { href: "/manager", label: "Замовлення" },

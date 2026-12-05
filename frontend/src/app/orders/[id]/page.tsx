@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DeliveryTracking } from "@/components/DeliveryTracking";
 import { PriceLines } from "@/components/PriceLines";
+import { RepeatButton } from "@/components/RepeatButton";
+import { ReviewForm } from "@/components/ReviewForm";
 import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatTime } from "@/lib/format";
@@ -136,6 +138,16 @@ function OrderDetails() {
           {cancelError}
         </p>
       )}
+      {order.status === "completed" &&
+        (order.review ? (
+          <p className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+            Ваш відгук: <span className="text-amber-500">{"★".repeat(order.review.rating)}</span>
+            {order.review.text && <span className="text-neutral-700"> · {order.review.text}</span>}
+          </p>
+        ) : (
+          <ReviewForm orderId={order.id} onSaved={(saved) => setState({ status: "ready", order: saved })} />
+        ))}
+      {(order.status === "completed" || order.status === "cancelled") && <RepeatButton orderId={order.id} />}
       {CANCELLABLE.includes(order.status) && (
         <button
           onClick={() => void cancel()}

@@ -111,6 +111,11 @@ class StatusChangeOut(BaseModel):
     created_at: datetime
 
 
+class ReviewRefOut(BaseModel):
+    rating: int
+    text: str
+
+
 class OrderOut(BaseModel):
     id: int
     status: OrderStatus
@@ -125,6 +130,7 @@ class OrderOut(BaseModel):
     eta_minutes: int
     payment: PaymentOut
     history: list[StatusChangeOut]
+    review: ReviewRefOut | None
     created_at: datetime
 
     @classmethod
@@ -146,5 +152,6 @@ class OrderOut(BaseModel):
             eta_minutes=row.eta_minutes,
             payment=PaymentOut(method=row.payment.method, status=row.payment.status),
             history=[StatusChangeOut(status=h.status, created_at=h.created_at) for h in row.history],
+            review=None if row.review is None else ReviewRefOut(rating=row.review.rating, text=row.review.text),
             created_at=row.created_at,
         )

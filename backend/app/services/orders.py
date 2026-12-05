@@ -12,6 +12,7 @@ _LOAD = (
     selectinload(OrderRow.payment),
     selectinload(OrderRow.restaurant),
     selectinload(OrderRow.history),
+    selectinload(OrderRow.review),
 )
 
 # What a restaurant still has to work on; unpaid online orders are not its business yet.

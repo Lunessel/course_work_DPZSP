@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user, require_role
@@ -13,6 +13,7 @@ from app.infrastructure.models import UserRow
 from app.services.checkout import CheckoutService
 from app.services.orders import OrderQueries
 from app.services.payments import PaymentService
+from app.services.reviews import ReviewService
 from app.services.tracking import TrackingService
 from app.services.workflow import OrderWorkflowService
 
@@ -106,3 +107,29 @@ def tracking(order_id: int, user: UserRow = Depends(current_user), session: Sess
         progress=t.progress,
         eta_seconds=t.eta_seconds,
     )
+
+
+@router.post("/{order_id}/repeat", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+def repeat(
+    order_id: int,
+    idempotency_key: IdempotencyKey = None,
+    user: UserRow = Depends(client_only),
+    session: Session = Depends(get_session),
+):
+    """Places the same order again at current prices. Unavailable dishes -> 409 with their list."""
+    order = CheckoutService(session).repeat(user, order_id, idempotency_key)
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order.id))
+
+
+class ReviewIn(BaseModel):
+    rating: Annotated[int, Field(ge=1, le=5)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+
+
+@router.post("/{order_id}/review", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+def review(
+    order_id: int, data: ReviewIn, user: UserRow = Depends(client_only), session: Session = Depends(get_session)
+):
+    """One review per completed order."""
+    ReviewService(session).create(user, order_id, data.rating, data.text)
+    return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))

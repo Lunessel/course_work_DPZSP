@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/AddToCart";
 import { DishCard } from "@/components/DishCard";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { Rating } from "@/components/Rating";
 import { RestaurantCover } from "@/components/RestaurantCard";
 import { api, ApiError } from "@/lib/api";
@@ -64,7 +65,10 @@ export default function RestaurantPage() {
       <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white sm:flex">
         <RestaurantCover restaurant={restaurant} className="h-32 sm:h-auto sm:w-48" />
         <div className="space-y-2 p-5">
-          <h1 className="text-2xl font-bold">{restaurant.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">{restaurant.name}</h1>
+            <FavoriteButton restaurantId={restaurant.id} initial={restaurant.is_favorite} />
+          </div>
           <p className="text-neutral-600">{restaurant.description}</p>
           <p className="text-sm text-neutral-500">
             {restaurant.cuisine.name} кухня · {restaurant.address}
