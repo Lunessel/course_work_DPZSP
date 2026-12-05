@@ -165,6 +165,17 @@ export interface CourierState {
   order: CourierOrder | null;
 }
 
+export interface Tracking {
+  status: OrderStatus;
+  restaurant: { lat: number; lng: number };
+  destination: { lat: number; lng: number } | null;
+  route: { lat: number; lng: number }[] | null;
+  approximate: boolean;
+  position: { lat: number; lng: number } | null;
+  progress: number | null;
+  eta_seconds: number | null;
+}
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_payment: "Очікує оплати",
   new: "Нове",

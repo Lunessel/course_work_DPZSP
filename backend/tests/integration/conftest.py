@@ -11,6 +11,7 @@ from sqlalchemy.engine import make_url
 from app.infrastructure.db import SessionLocal, engine
 from app.infrastructure.models import Base
 from app.infrastructure.seed import ensure_settings
+from app.domain.routing import StraightLineRouteProvider
 from app.main import create_app
 from tests.conftest import TEST_DATABASE_URL
 from tests.factories import PASSWORD
@@ -90,3 +91,9 @@ def login_as(app):
 @pytest.fixture
 def world(session, login_as):
     return World(session, login_as)
+
+
+@pytest.fixture(autouse=True)
+def no_network_routes(monkeypatch):
+    """Tests never call the real OSRM: routes are straight lines."""
+    monkeypatch.setattr("app.services.workflow.default_route_provider", StraightLineRouteProvider)

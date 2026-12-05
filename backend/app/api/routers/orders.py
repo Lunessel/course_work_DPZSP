@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_role
+from app.api.deps import current_user, require_role
 from app.api.schemas.orders import OrderOut, PlaceOrderIn, QuoteIn, QuoteOut
 from app.domain.enums import Role
 from app.domain.orders.states import OrderAction
@@ -13,6 +13,7 @@ from app.infrastructure.models import UserRow
 from app.services.checkout import CheckoutService
 from app.services.orders import OrderQueries
 from app.services.payments import PaymentService
+from app.services.tracking import TrackingService
 from app.services.workflow import OrderWorkflowService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -69,3 +70,39 @@ def cancel(order_id: int, user: UserRow = Depends(client_only), session: Session
     """Possible until the restaurant starts cooking. Money that was taken is refunded."""
     OrderWorkflowService(session).perform(user, order_id, OrderAction.CANCEL)
     return OrderOut.from_row(OrderQueries(session).get_for_client(user, order_id))
+
+
+class PointOut(BaseModel):
+    lat: float
+    lng: float
+
+
+class TrackingOut(BaseModel):
+    status: str
+    restaurant: PointOut
+    destination: PointOut | None
+    route: list[PointOut] | None
+    approximate: bool  # True: a straight line because the routing service was unavailable
+    position: PointOut | None
+    progress: float | None
+    eta_seconds: int | None
+
+
+def _point(p) -> PointOut | None:
+    return None if p is None else PointOut(lat=p.lat, lng=p.lng)
+
+
+@router.get("/{order_id}/tracking", response_model=TrackingOut)
+def tracking(order_id: int, user: UserRow = Depends(current_user), session: Session = Depends(get_session)):
+    """Courier position on the route. For the client, the courier of the order and admins; poll every few seconds."""
+    t = TrackingService(session).track(user, order_id)
+    return TrackingOut(
+        status=t.status.value,
+        restaurant=_point(t.restaurant),
+        destination=_point(t.destination),
+        route=None if t.route is None else [_point(p) for p in t.route],
+        approximate=t.approximate,
+        position=_point(t.position),
+        progress=t.progress,
+        eta_seconds=t.eta_seconds,
+    )

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { DeliveryTracking } from "@/components/DeliveryTracking";
 import { PriceLines } from "@/components/PriceLines";
 import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
@@ -98,6 +99,7 @@ function OrderDetails() {
         <p>Оплата: {PAYMENT_LABELS[order.payment.method]}</p>
         <p>Орієнтовний час: ~{order.eta_minutes} хв</p>
       </section>
+      {order.status === "delivering" && <DeliveryTracking key={order.status} orderId={order.id} />}
       {order.history.length > 0 && (
         <section className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
           <h2 className="mb-2 font-semibold">Хід замовлення</h2>
