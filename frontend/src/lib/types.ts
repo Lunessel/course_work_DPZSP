@@ -176,6 +176,26 @@ export interface Tracking {
   eta_seconds: number | null;
 }
 
+export interface Premium {
+  enabled: boolean;
+  active: boolean;
+  expires_at: string | null;
+  price: string;
+  days: number;
+}
+
+export interface Loyalty {
+  balance: number;
+  completed_orders: number;
+  discount_percent: string;
+  next_tier: { orders: number; percent: string } | null;
+  tiers: { orders: number; percent: string }[];
+  bonus_percent: string;
+  bonus_max_share: string;
+  transactions: { order_id: number | null; amount: number; kind: "earn" | "spend" | "refund"; created_at: string }[];
+  premium: Premium;
+}
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_payment: "Очікує оплати",
   new: "Нове",

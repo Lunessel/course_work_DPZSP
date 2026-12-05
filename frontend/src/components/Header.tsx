@@ -8,7 +8,10 @@ import { useCart } from "@/lib/cart";
 import type { Role } from "@/lib/types";
 
 const ROLE_LINKS: Record<Role, { href: string; label: string }[]> = {
-  client: [{ href: "/", label: "Заклади" }],
+  client: [
+    { href: "/", label: "Заклади" },
+    { href: "/account/loyalty", label: "Бонуси й преміум" },
+  ],
   manager: [
     { href: "/manager", label: "Замовлення" },
     { href: "/manager/menu", label: "Меню" },

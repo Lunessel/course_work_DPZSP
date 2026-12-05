@@ -9,6 +9,7 @@ from app.domain.orders.entities import OrderStatusChanged
 from app.domain.orders.events import OrderEventPublisher, OrderObserver
 from app.infrastructure.models import OrderStatusHistoryRow, RestaurantRow
 from app.services.dispatch import DispatchService
+from app.services.loyalty import LoyaltyService
 from app.services.notify import push_order_update
 
 S = OrderStatus
@@ -113,9 +114,23 @@ class CourierAssignmentObserver(OrderObserver):
             self.dispatch.release(order)
 
 
+class LoyaltyObserver(OrderObserver):
+    """Awards bonus points for a completed order and returns points spent on a cancelled one."""
+
+    def __init__(self, loyalty: LoyaltyService):
+        self.loyalty = loyalty
+
+    def on_status_changed(self, event: OrderStatusChanged) -> None:
+        if event.current is S.COMPLETED:
+            self.loyalty.earn(event.order)
+        elif event.current is S.CANCELLED:
+            self.loyalty.refund(event.order)
+
+
 def build_publisher(session: Session, actor_id: int | None = None) -> OrderEventPublisher:
     publisher = OrderEventPublisher()
     publisher.attach(HistoryObserver(session))
     publisher.attach(NotificationObserver(session, actor_id))
+    publisher.attach(LoyaltyObserver(LoyaltyService(session)))
     publisher.attach(CourierAssignmentObserver(DispatchService(session)))
     return publisher

@@ -103,6 +103,8 @@ function Checkout() {
   const [addressId, setAddressId] = useState<number | null>(null);
   const [addingAddress, setAddingAddress] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [bonusBalance, setBonusBalance] = useState(0);
+  const [useBonus, setUseBonus] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per attempt: a retry after a lost response cannot create a second order.
@@ -116,6 +118,9 @@ function Checkout() {
         setAddingAddress(list.length === 0);
       })
       .catch(() => setAddresses([]));
+    api<{ balance: number }>("/me/loyalty")
+      .then((loyalty) => setBonusBalance(loyalty.balance))
+      .catch(() => setBonusBalance(0));
   }, []);
 
   const body = useMemo(() => {
@@ -125,8 +130,10 @@ function Checkout() {
       items: cart.lines.map((l) => ({ dish_id: l.dishId, quantity: l.quantity })),
       delivery_type: delivery,
       address_id: delivery === "pickup" ? null : addressId,
+      // The server caps this at the allowed share of the food price.
+      bonus_points: useBonus ? bonusBalance : 0,
     };
-  }, [cart, delivery, addressId]);
+  }, [cart, delivery, addressId, useBonus, bonusBalance]);
 
   useEffect(() => {
     attemptKey.current = null; // the order changed, so this is a new attempt
@@ -225,6 +232,21 @@ function Checkout() {
               <button type="button" onClick={() => setAddingAddress(true)} className="text-sm text-orange-600 hover:underline">
                 + Нова адреса
               </button>
+            )}
+          </fieldset>
+        )}
+
+        {bonusBalance > 0 && (
+          <fieldset className="space-y-1">
+            <legend className="mb-2 font-semibold">Бонуси</legend>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={useBonus} onChange={(e) => setUseBonus(e.target.checked)} />
+              Списати бонуси (на рахунку {bonusBalance})
+            </label>
+            {useBonus && quote && (
+              <p className="text-sm text-neutral-600">
+                Буде списано {quote.bonus_spent}: бонусами можна оплатити частину вартості страв.
+              </p>
             )}
           </fieldset>
         )}

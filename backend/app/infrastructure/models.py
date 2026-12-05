@@ -335,12 +335,14 @@ class SettingsRow(Base):
     default_distance_km: Mapped[float] = mapped_column(server_default="3")
     minutes_per_km: Mapped[float] = mapped_column(server_default="4")
     express_time_factor: Mapped[float] = mapped_column(server_default="0.6")
-    bonus_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
-    bonus_max_share: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default="0")
-    discount_tiers: Mapped[list] = mapped_column(JSONB, server_default=sql("'[]'::jsonb"))
+    bonus_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="5")
+    bonus_max_share: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default="0.30")
+    discount_tiers: Mapped[list] = mapped_column(
+        JSONB, server_default=sql("'[[5, 3], [15, 5], [30, 10]]'::jsonb")
+    )
     premium_price: Mapped[Decimal] = money_column(server_default="149")
     premium_days: Mapped[int] = mapped_column(Integer, server_default="30")
-    premium_enabled: Mapped[bool] = mapped_column(Boolean, server_default=sql("false"))
+    premium_enabled: Mapped[bool] = mapped_column(Boolean, server_default=sql("true"))
     assignment_algorithm: Mapped[AssignmentAlgorithm] = mapped_column(
         enum_type(AssignmentAlgorithm, "assignment_algorithm"), server_default="nearest"
     )

@@ -5,7 +5,17 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_error_handlers
-from app.api.routers import account, auth, catalog, courier, manager, notifications, orders, realtime
+from app.api.routers import (
+    account,
+    auth,
+    catalog,
+    courier,
+    loyalty,
+    manager,
+    notifications,
+    orders,
+    realtime,
+)
 from app.infrastructure import realtime as realtime_delivery
 
 API_PREFIX = "/api/v1"
@@ -38,6 +48,7 @@ def create_app() -> FastAPI:
     api.include_router(catalog.router)
     api.include_router(orders.router)
     api.include_router(account.router)
+    api.include_router(loyalty.router)
     api.include_router(manager.router)
     api.include_router(courier.router)
     api.include_router(notifications.router)

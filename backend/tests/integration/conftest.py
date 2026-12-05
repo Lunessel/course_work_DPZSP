@@ -51,7 +51,11 @@ def session(database):
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     db = SessionLocal()
-    ensure_settings(db)
+    settings = ensure_settings(db)
+    # Loyalty is off unless a test turns it on, so prices in other tests stay simple.
+    settings.bonus_percent = settings.bonus_max_share = 0
+    settings.discount_tiers = []
+    settings.premium_enabled = False
     db.commit()
     yield db
     db.rollback()
